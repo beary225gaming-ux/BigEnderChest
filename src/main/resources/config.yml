@@ -1,0 +1,48 @@
+# BigEnderChest Configuration
+# ============================================================
+
+# Enderchest size (in rows). Must be between 1 and 6.
+# 6 rows = double chest size (54 slots) - default
+enderchest-rows: 6
+
+# ============================================================
+# /ec command rank permission
+# ============================================================
+# List the EXACT permission nodes that are allowed to use /ec.
+# You can use any permission node from your rank/permissions plugin.
+#
+# Examples for common permission plugins:
+#   LuckPerms rank groups use: group.<groupname>
+#   Or you can just add bigenderchest.use to the desired ranks
+#     directly in your permissions plugin.
+#
+# Players who are OP will always be able to use /ec.
+#
+# To allow specific ranks, grant the permission: bigenderchest.use
+# to those ranks in your permissions plugin (LuckPerms, etc.)
+# Then this plugin will respect it automatically.
+#
+# Alternatively, list explicit permission nodes below and this
+# plugin will check for them as well:
+ec-command-allowed-permissions:
+  - bigenderchest.use
+  # - group.vip
+  # - group.mvp
+  # - myserver.donor
+
+# ============================================================
+# Messages (supports & color codes)
+# ============================================================
+messages:
+  no-permission: "&cYou don't have permission to use this command."
+  player-not-found: "&cPlayer not found: &e{player}"
+  chest-locked: "&cYour enderchest has been locked by an administrator."
+  chest-locked-admin: "&aYou have locked &e{player}&a's enderchest."
+  chest-unlocked-admin: "&aYou have unlocked &e{player}&a's enderchest."
+  chest-already-locked: "&e{player}&c's enderchest is already locked."
+  chest-already-unlocked: "&e{player}&c's enderchest is already unlocked."
+  chest-unlocked-notify: "&aYour enderchest has been unlocked by an administrator."
+  admin-ec-opened: "&aOpening &e{player}&a's enderchest."
+  usage-adminec: "&cUsage: /adminec <player>"
+  usage-eclock: "&cUsage: /eclock <player>"
+  usage-ecunlock: "&cUsage: /ecunlock <player>"

@@ -1,0 +1,39 @@
+name: BigEnderChest
+version: '${project.version}'
+main: com.bigenderchest.BigEnderChest
+api-version: '1.21'
+description: Bigger enderchests and admin management tools
+authors: [ BigEnderChest ]
+
+commands:
+  adminec:
+    description: Open a player's enderchest as admin
+    usage: /adminec <player>
+    aliases: [adminenderchest]
+    permission: bigenderchest.admin
+  eclock:
+    description: Lock a player's enderchest
+    usage: /eclock <player>
+    aliases: [enderchestlock]
+    permission: bigenderchest.admin
+  ecunlock:
+    description: Unlock a player's enderchest
+    usage: /ecunlock <player>
+    aliases: [enderchestunlock]
+    permission: bigenderchest.admin
+  ec:
+    description: Open your own enderchest
+    usage: /ec
+    aliases: [enderchest]
+    permission: bigenderchest.use
+
+permissions:
+  bigenderchest.admin:
+    description: Allows use of admin enderchest commands
+    default: op
+  bigenderchest.use:
+    description: Allows use of /ec command (configurable by rank)
+    default: false
+  bigenderchest.bigchest:
+    description: Allows use of the bigger enderchest
+    default: true
