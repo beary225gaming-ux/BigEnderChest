@@ -2,13 +2,15 @@ package com.bigenderchest.managers;
 
 import com.bigenderchest.BigEnderChest;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 
 import java.io.File;
 import java.io.IOException;
@@ -22,8 +24,12 @@ public class EnderChestManager {
     private final Map<UUID, Set<UUID>> targetToAdmins = new HashMap<>();
     private final File dataFolder;
 
-    public static final String CHEST_TITLE = ChatColor.DARK_PURPLE + "BigEC:PlayerChest";
-    public static final String ADMIN_TITLE_PREFIX = ChatColor.RED + "BigEC:Admin:";
+    // Internal identifiers used to track which inventories belong to us
+    public static final String CHEST_KEY = "BigEC:PlayerChest";
+    public static final String ADMIN_KEY = "BigEC:Admin:";
+
+    // Track open inventory IDs per player so we can verify on close
+    private final Map<UUID, String> openInventoryKey = new HashMap<>();
 
     public EnderChestManager(BigEnderChest plugin) {
         this.plugin = plugin;
@@ -75,25 +81,45 @@ public class EnderChestManager {
 
     public void openEnderChest(Player player) {
         ItemStack[] contents = loadEnderChest(player.getUniqueId());
-        Inventory inv = Bukkit.createInventory(null, getSize(), CHEST_TITLE);
+
+        Component title = Component.text("Ender Chest", NamedTextColor.LIGHT_PURPLE)
+                .decoration(TextDecoration.ITALIC, false);
+
+        Inventory inv = Bukkit.createInventory(null, getSize(), title);
         inv.setContents(contents);
+
+        openInventoryKey.put(player.getUniqueId(), CHEST_KEY);
         player.openInventory(inv);
     }
 
     public void openAdminView(Player admin, OfflinePlayer target) {
         ItemStack[] contents = loadEnderChest(target.getUniqueId());
-        String title = ADMIN_TITLE_PREFIX + (target.getName() != null ? target.getName() : target.getUniqueId());
+        String targetName = target.getName() != null ? target.getName() : target.getUniqueId().toString();
+
+        Component title = Component.text("[Admin] ", NamedTextColor.RED)
+                .decoration(TextDecoration.ITALIC, false)
+                .append(Component.text(targetName, NamedTextColor.YELLOW)
+                        .decoration(TextDecoration.ITALIC, false));
+
         Inventory inv = Bukkit.createInventory(null, getSize(), title);
         inv.setContents(contents);
 
         adminViewMap.put(admin.getUniqueId(), target.getUniqueId());
         targetToAdmins.computeIfAbsent(target.getUniqueId(), k -> new HashSet<>()).add(admin.getUniqueId());
+        openInventoryKey.put(admin.getUniqueId(), ADMIN_KEY + targetName);
 
         admin.openInventory(inv);
     }
 
+    public boolean isOurInventory(UUID playerUUID) {
+        return openInventoryKey.containsKey(playerUUID);
+    }
+
     public void handleClose(Player player, Inventory inventory) {
         UUID playerUUID = player.getUniqueId();
+
+        // Remove the tracking entry regardless
+        openInventoryKey.remove(playerUUID);
 
         if (adminViewMap.containsKey(playerUUID)) {
             UUID targetUUID = adminViewMap.remove(playerUUID);
@@ -102,12 +128,10 @@ public class EnderChestManager {
 
             saveEnderChest(targetUUID, inventory.getContents());
 
+            // If target is online and has their chest open, refresh it live
             Player targetPlayer = Bukkit.getPlayer(targetUUID);
-            if (targetPlayer != null) {
-                String openTitle = targetPlayer.getOpenInventory().getTitle();
-                if (openTitle.equals(CHEST_TITLE)) {
-                    targetPlayer.getOpenInventory().getTopInventory().setContents(inventory.getContents());
-                }
+            if (targetPlayer != null && isOurInventory(targetUUID)) {
+                targetPlayer.getOpenInventory().getTopInventory().setContents(inventory.getContents());
             }
 
         } else {
@@ -136,5 +160,6 @@ public class EnderChestManager {
         }
         adminViewMap.clear();
         targetToAdmins.clear();
+        openInventoryKey.clear();
     }
 }
