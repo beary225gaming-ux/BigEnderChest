@@ -1,6 +1,7 @@
 package com.bigenderchest.listeners;
 
 import com.bigenderchest.BigEnderChest;
+import com.bigenderchest.managers.EnderChestManager;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -21,9 +22,6 @@ public class EnderChestListener implements Listener {
         this.plugin = plugin;
     }
 
-    /**
-     * Intercept right-clicking an ender chest block to open the big version instead.
-     */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEnderChestOpen(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
@@ -33,32 +31,30 @@ public class EnderChestListener implements Listener {
 
         Player player = event.getPlayer();
 
-        // Check if locked
         if (plugin.getLockManager().isLocked(player.getUniqueId())) {
             event.setCancelled(true);
             player.sendMessage(plugin.getMessage("chest-locked"));
             return;
         }
 
-        // Cancel vanilla open and open big chest
         event.setCancelled(true);
         plugin.getEnderChestManager().openEnderChest(player);
     }
 
-    /**
-     * Save inventory when closed.
-     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onInventoryClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
 
-        Inventory inventory = event.getInventory();
+        // Get the title of the inventory that was just closed
+        String title = event.getView().getTitle();
 
-        // Only handle our custom-sized inventories (not vanilla ender chest which is 27)
-        if (inventory.getType() == InventoryType.ENDER_CHEST) return;
-        if (inventory.getSize() != plugin.getEnderChestManager().getSize()
-                && !plugin.getEnderChestManager().isInAdminView(player.getUniqueId())) return;
+        boolean isPlayerChest = title.equals(EnderChestManager.CHEST_TITLE);
+        boolean isAdminView = title.startsWith(EnderChestManager.ADMIN_TITLE_PREFIX)
+                || plugin.getEnderChestManager().isInAdminView(player.getUniqueId());
 
-        plugin.getEnderChestManager().handleClose(player, inventory);
+        // Only save if it is actually one of our inventories
+        if (isPlayerChest || isAdminView) {
+            plugin.getEnderChestManager().handleClose(player, event.getInventory());
+        }
     }
 }
