@@ -1,7 +1,6 @@
 package com.bigenderchest.listeners;
 
 import com.bigenderchest.BigEnderChest;
-import com.bigenderchest.managers.EnderChestManager;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -12,7 +11,6 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.Inventory;
 
 public class EnderChestListener implements Listener {
 
@@ -45,15 +43,12 @@ public class EnderChestListener implements Listener {
     public void onInventoryClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
 
-        // Get the title of the inventory that was just closed
-        String title = event.getView().getTitle();
+        // Skip vanilla ender chests entirely
+        if (event.getInventory().getType() == InventoryType.ENDER_CHEST) return;
 
-        boolean isPlayerChest = title.equals(EnderChestManager.CHEST_TITLE);
-        boolean isAdminView = title.startsWith(EnderChestManager.ADMIN_TITLE_PREFIX)
-                || plugin.getEnderChestManager().isInAdminView(player.getUniqueId());
-
-        // Only save if it is actually one of our inventories
-        if (isPlayerChest || isAdminView) {
+        // Only save if this inventory was opened by our plugin
+        if (plugin.getEnderChestManager().isOurInventory(player.getUniqueId())
+                || plugin.getEnderChestManager().isInAdminView(player.getUniqueId())) {
             plugin.getEnderChestManager().handleClose(player, event.getInventory());
         }
     }
