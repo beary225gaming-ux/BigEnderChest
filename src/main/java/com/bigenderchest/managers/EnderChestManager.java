@@ -22,7 +22,6 @@ public class EnderChestManager {
     private final Map<UUID, Set<UUID>> targetToAdmins = new HashMap<>();
     private final File dataFolder;
 
-    // Unique titles so we never mistake another plugin's inventory for ours
     public static final String CHEST_TITLE = ChatColor.DARK_PURPLE + "BigEC:PlayerChest";
     public static final String ADMIN_TITLE_PREFIX = ChatColor.RED + "BigEC:Admin:";
 
@@ -94,4 +93,48 @@ public class EnderChestManager {
     }
 
     public void handleClose(Player player, Inventory inventory) {
-        UUID playerUUID = player.getUn
+        UUID playerUUID = player.getUniqueId();
+
+        if (adminViewMap.containsKey(playerUUID)) {
+            UUID targetUUID = adminViewMap.remove(playerUUID);
+            Set<UUID> admins = targetToAdmins.get(targetUUID);
+            if (admins != null) admins.remove(playerUUID);
+
+            saveEnderChest(targetUUID, inventory.getContents());
+
+            Player targetPlayer = Bukkit.getPlayer(targetUUID);
+            if (targetPlayer != null) {
+                String openTitle = targetPlayer.getOpenInventory().getTitle();
+                if (openTitle.equals(CHEST_TITLE)) {
+                    targetPlayer.getOpenInventory().getTopInventory().setContents(inventory.getContents());
+                }
+            }
+
+        } else {
+            saveEnderChest(playerUUID, inventory.getContents());
+        }
+    }
+
+    public boolean isInAdminView(UUID adminUUID) {
+        return adminViewMap.containsKey(adminUUID);
+    }
+
+    public UUID getAdminViewTarget(UUID adminUUID) {
+        return adminViewMap.get(adminUUID);
+    }
+
+    public void closeAllAdminViews() {
+        for (UUID adminUUID : new HashSet<>(adminViewMap.keySet())) {
+            Player admin = Bukkit.getPlayer(adminUUID);
+            if (admin != null && admin.isOnline()) {
+                UUID targetUUID = adminViewMap.get(adminUUID);
+                if (targetUUID != null) {
+                    saveEnderChest(targetUUID, admin.getOpenInventory().getTopInventory().getContents());
+                }
+                admin.closeInventory();
+            }
+        }
+        adminViewMap.clear();
+        targetToAdmins.clear();
+    }
+}
