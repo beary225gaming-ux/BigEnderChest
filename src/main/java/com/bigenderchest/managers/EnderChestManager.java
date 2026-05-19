@@ -18,15 +18,13 @@ public class EnderChestManager {
 
     private final BigEnderChest plugin;
     private final int rows;
-
-    // Maps admin UUID -> target player UUID (for tracking admin views)
     private final Map<UUID, UUID> adminViewMap = new HashMap<>();
-
-    // Maps target player UUID -> Set of admin UUIDs currently viewing
     private final Map<UUID, Set<UUID>> targetToAdmins = new HashMap<>();
-
-    // Storage folder for enderchest data
     private final File dataFolder;
+
+    // Unique titles so we never mistake another plugin's inventory for ours
+    public static final String CHEST_TITLE = ChatColor.DARK_PURPLE + "BigEC:PlayerChest";
+    public static final String ADMIN_TITLE_PREFIX = ChatColor.RED + "BigEC:Admin:";
 
     public EnderChestManager(BigEnderChest plugin) {
         this.plugin = plugin;
@@ -34,10 +32,6 @@ public class EnderChestManager {
         this.dataFolder = new File(plugin.getDataFolder(), "enderchests");
         if (!dataFolder.exists()) dataFolder.mkdirs();
     }
-
-    // -------------------------------------------------------
-    // Inventory size
-    // -------------------------------------------------------
 
     public int getRows() {
         return rows;
@@ -47,17 +41,10 @@ public class EnderChestManager {
         return rows * 9;
     }
 
-    // -------------------------------------------------------
-    // Data persistence
-    // -------------------------------------------------------
-
     private File getDataFile(UUID uuid) {
         return new File(dataFolder, uuid.toString() + ".yml");
     }
 
-    /**
-     * Load a player's big enderchest contents from disk.
-     */
     public ItemStack[] loadEnderChest(UUID uuid) {
         File file = getDataFile(uuid);
         ItemStack[] contents = new ItemStack[getSize()];
@@ -72,9 +59,6 @@ public class EnderChestManager {
         return contents;
     }
 
-    /**
-     * Save a player's big enderchest contents to disk.
-     */
     public void saveEnderChest(UUID uuid, ItemStack[] contents) {
         File file = getDataFile(uuid);
         YamlConfiguration config = new YamlConfiguration();
@@ -90,108 +74,24 @@ public class EnderChestManager {
         }
     }
 
-    // -------------------------------------------------------
-    // Opening inventories
-    // -------------------------------------------------------
-
-    /**
-     * Open the big enderchest for the player themselves.
-     */
     public void openEnderChest(Player player) {
         ItemStack[] contents = loadEnderChest(player.getUniqueId());
-        String title = ChatColor.DARK_PURPLE + "Ender Chest";
-        Inventory inv = Bukkit.createInventory(null, getSize(), title);
+        Inventory inv = Bukkit.createInventory(null, getSize(), CHEST_TITLE);
         inv.setContents(contents);
         player.openInventory(inv);
     }
 
-    /**
-     * Open a target player's enderchest for an admin to view/edit.
-     */
     public void openAdminView(Player admin, OfflinePlayer target) {
         ItemStack[] contents = loadEnderChest(target.getUniqueId());
-        String title = ChatColor.RED + "[Admin] " + ChatColor.YELLOW + target.getName();
+        String title = ADMIN_TITLE_PREFIX + (target.getName() != null ? target.getName() : target.getUniqueId());
         Inventory inv = Bukkit.createInventory(null, getSize(), title);
         inv.setContents(contents);
 
-        // Track admin view
         adminViewMap.put(admin.getUniqueId(), target.getUniqueId());
         targetToAdmins.computeIfAbsent(target.getUniqueId(), k -> new HashSet<>()).add(admin.getUniqueId());
 
         admin.openInventory(inv);
     }
 
-    // -------------------------------------------------------
-    // Inventory close handling
-    // -------------------------------------------------------
-
-    /**
-     * Called when a player closes an inventory.
-     * Saves the contents and cleans up tracking.
-     */
     public void handleClose(Player player, Inventory inventory) {
-        UUID playerUUID = player.getUniqueId();
-
-        if (adminViewMap.containsKey(playerUUID)) {
-            // Admin closed a target's chest view
-            UUID targetUUID = adminViewMap.remove(playerUUID);
-            Set<UUID> admins = targetToAdmins.get(targetUUID);
-            if (admins != null) admins.remove(playerUUID);
-
-            saveEnderChest(targetUUID, inventory.getContents());
-
-            // If the target is online, refresh their open inventory if they have it open
-            Player targetPlayer = Bukkit.getPlayer(targetUUID);
-            if (targetPlayer != null && isEnderChestInventory(targetPlayer.getOpenInventory().getTopInventory())) {
-                targetPlayer.getOpenInventory().getTopInventory().setContents(inventory.getContents());
-            }
-
-        } else if (isEnderChestInventory(inventory)) {
-            // Regular player closed their own chest
-            saveEnderChest(playerUUID, inventory.getContents());
-        }
-    }
-
-    /**
-     * Check if the inventory title belongs to this plugin's enderchest.
-     */
-    public boolean isEnderChestInventory(Inventory inventory) {
-        if (inventory == null) return false;
-        String title = inventory.getType().getDefaultTitle();
-        // We identify our inventories by size match + not a container type
-        // Since Paper uses custom titles, check via holder == null and size
-        return inventory.getHolder() == null && inventory.getSize() == getSize();
-    }
-
-    /**
-     * Check if a player is currently in an admin view session.
-     */
-    public boolean isInAdminView(UUID adminUUID) {
-        return adminViewMap.containsKey(adminUUID);
-    }
-
-    /**
-     * Get the target UUID an admin is viewing.
-     */
-    public UUID getAdminViewTarget(UUID adminUUID) {
-        return adminViewMap.get(adminUUID);
-    }
-
-    /**
-     * Close all open admin views (called on plugin disable).
-     */
-    public void closeAllAdminViews() {
-        for (UUID adminUUID : new HashSet<>(adminViewMap.keySet())) {
-            Player admin = Bukkit.getPlayer(adminUUID);
-            if (admin != null && admin.isOnline()) {
-                UUID targetUUID = adminViewMap.get(adminUUID);
-                if (targetUUID != null) {
-                    saveEnderChest(targetUUID, admin.getOpenInventory().getTopInventory().getContents());
-                }
-                admin.closeInventory();
-            }
-        }
-        adminViewMap.clear();
-        targetToAdmins.clear();
-    }
-}
+        UUID playerUUID = player.getUn
